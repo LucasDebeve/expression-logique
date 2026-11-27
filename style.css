@@ -69,7 +69,8 @@ h1 {
   color: var(--ink);
   font: inherit;
   font-size: 12px;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: pan-x;
 }
 .tool:hover { background: #f4f4f5; }
 .tool:active { background: #e4e4e7; }
@@ -156,6 +157,8 @@ footer {
 /* ---------- Composants SVG ---------- */
 
 .comp { cursor: move; }
+.ghost { opacity: 0.55; pointer-events: none; }
+body.dragging, body.dragging * { cursor: grabbing !important; }
 
 .body {
   fill: #fff;

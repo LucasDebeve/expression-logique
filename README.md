@@ -6,7 +6,7 @@ Ouvrir `index.html` dans un navigateur (aucune installation, aucune dépendance)
 
 ## Utilisation
 
-- **Ajouter** une entrée, une sortie ou une porte (ET, OU, NON, NON-ET, NON-OU, OU-X) depuis la barre du haut.
+- **Ajouter** une entrée, une sortie ou une porte (ET, OU, NON, NON-ET, NON-OU, OU-X) : cliquer dans la barre du haut, ou la glisser-déposer directement à l'endroit voulu.
 - **Relier** : glisser d'un point de connexion à un autre. Glisser depuis une entrée déjà reliée permet de débrancher le fil.
 - **Tester** : cliquer sur une entrée pour la passer de 0 à 1. Les fils à 1 deviennent bleus, les sorties à 1 s'allument.
 - **Renommer** une entrée ou une sortie : double-cliquer sur son nom.

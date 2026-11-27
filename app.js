@@ -72,6 +72,7 @@ let selection = null;          // { kind: 'comp' | 'wire', id }
 let values = {};               // id composant -> booléen (valeur de sa sortie)
 let drag = null;
 let tempWire = null;
+let ghost = null;              // aperçu d'un composant glissé depuis la barre d'outils
 const history = [];
 
 const $ = (id) => document.getElementById(id);
@@ -251,6 +252,7 @@ function render() {
             `<path class="hit" d="${d}"/><path class="line" d="${d}"/></g>`;
   }
   for (const c of state.comps) html += compMarkup(c);
+  if (ghost) html += `<g class="ghost">${compMarkup(ghost)}</g>`;
   if (tempWire) {
     html += `<g class="wire temp" style="pointer-events:none"><path class="line" d="${curve(tempWire.a, tempWire.b)}"/></g>`;
   }
@@ -281,11 +283,15 @@ function freeSpot(cx, cy) {
   return { x: cx, y: cy };
 }
 
-function addComponent(type) {
+// Sans position : placé au centre de la vue, sur une place libre
+function addComponent(type, at) {
   const before = snapshot();
-  const r = svg.getBoundingClientRect();
-  const center = toWorld(r.left + r.width / 2, r.top + r.height / 2);
-  const spot = freeSpot(center.x - 30, center.y - 20);
+  let spot = at;
+  if (!spot) {
+    const r = svg.getBoundingClientRect();
+    const center = toWorld(r.left + r.width / 2, r.top + r.height / 2);
+    spot = freeSpot(center.x - 30, center.y - 20);
+  }
   const c = { id: state.nextId++, type, x: snap(spot.x), y: snap(spot.y) };
   if (type === 'INPUT') { c.label = nextLabel('INPUT'); c.value = false; }
   if (type === 'OUTPUT') c.label = nextLabel('OUTPUT');
@@ -481,6 +487,61 @@ function paletteIcon(type) {
   return `<svg viewBox="-16 -4 ${t.output.x + 20} 48">${pins}${t.shape}</svg>`;
 }
 
+/* Glisser-déposer depuis la barre d'outils */
+
+let paletteDragged = false;
+
+// Point du composant qui suit le curseur (son centre visuel)
+function grabOffset(type) {
+  if (type === 'INPUT' || type === 'OUTPUT') return { x: 18, y: 18 };
+  return { x: TYPES[type].bodyEnd / 2, y: 20 };
+}
+
+function overBoard(clientX, clientY) {
+  const r = svg.getBoundingClientRect();
+  return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
+}
+
+function startPaletteDrag(e, button, type) {
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+  const sx = e.clientX, sy = e.clientY;
+  const off = grabOffset(type);
+  let started = false;
+  paletteDragged = false;
+
+  const place = (ev) => {
+    const w = toWorld(ev.clientX, ev.clientY);
+    return { x: snap(w.x - off.x), y: snap(w.y - off.y) };
+  };
+
+  const move = (ev) => {
+    if (!started && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+    started = paletteDragged = true;
+    document.body.classList.add('dragging');
+    ghost = overBoard(ev.clientX, ev.clientY) ? { type, ...place(ev) } : null;
+    if (ghost && (type === 'INPUT' || type === 'OUTPUT')) ghost.label = nextLabel(type);
+    render();
+  };
+
+  const end = (ev) => {
+    button.removeEventListener('pointermove', move);
+    button.removeEventListener('pointerup', end);
+    button.removeEventListener('pointercancel', end);
+    document.body.classList.remove('dragging');
+    ghost = null;
+    if (started && ev.type === 'pointerup' && overBoard(ev.clientX, ev.clientY)) {
+      addComponent(type, place(ev));
+    } else {
+      render();
+    }
+  };
+
+  button.setPointerCapture(e.pointerId);
+  button.addEventListener('pointermove', move);
+  button.addEventListener('pointerup', end);
+  button.addEventListener('pointercancel', end);
+}
+
 function buildPalette() {
   const nav = $('palette');
   for (const type of PALETTE) {
@@ -494,7 +555,11 @@ function buildPalette() {
     b.className = 'tool';
     b.title = 'Ajouter : ' + TYPES[type].name;
     b.innerHTML = paletteIcon(type) + `<span>${TYPES[type].name}</span>`;
-    b.addEventListener('click', () => addComponent(type));
+    b.addEventListener('click', () => {
+      if (paletteDragged) { paletteDragged = false; return; }
+      addComponent(type);
+    });
+    b.addEventListener('pointerdown', (e) => startPaletteDrag(e, b, type));
     nav.appendChild(b);
   }
 }
