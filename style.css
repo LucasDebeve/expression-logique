@@ -71,6 +71,9 @@ h1 {
   font-size: 12px;
   cursor: grab;
   touch-action: pan-x;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
 }
 .tool:hover { background: #f4f4f5; }
 .tool:active { background: #e4e4e7; }

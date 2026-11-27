@@ -502,8 +502,15 @@ function overBoard(clientX, clientY) {
   return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
 }
 
+let paletteDrag = null;         // nettoyage du glisser-déposer en cours
+
 function startPaletteDrag(e, button, type) {
   if (e.button !== 0 && e.pointerType === 'mouse') return;
+  if (paletteDrag) paletteDrag(null);
+  // Évite la sélection de texte et le glisser natif du navigateur
+  if (e.pointerType === 'mouse') e.preventDefault();
+
+  const pointerId = e.pointerId;
   const sx = e.clientX, sy = e.clientY;
   const off = grabOffset(type);
   let started = false;
@@ -515,6 +522,7 @@ function startPaletteDrag(e, button, type) {
   };
 
   const move = (ev) => {
+    if (ev.pointerId !== pointerId) return;
     if (!started && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
     started = paletteDragged = true;
     document.body.classList.add('dragging');
@@ -524,22 +532,29 @@ function startPaletteDrag(e, button, type) {
   };
 
   const end = (ev) => {
-    button.removeEventListener('pointermove', move);
-    button.removeEventListener('pointerup', end);
-    button.removeEventListener('pointercancel', end);
+    if (ev && ev.pointerId !== pointerId) return;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    window.removeEventListener('blur', cancel);
+    paletteDrag = null;
     document.body.classList.remove('dragging');
     ghost = null;
-    if (started && ev.type === 'pointerup' && overBoard(ev.clientX, ev.clientY)) {
+    if (started && ev && ev.type === 'pointerup' && overBoard(ev.clientX, ev.clientY)) {
       addComponent(type, place(ev));
     } else {
       render();
     }
   };
+  const cancel = () => end(null);
 
-  button.setPointerCapture(e.pointerId);
-  button.addEventListener('pointermove', move);
-  button.addEventListener('pointerup', end);
-  button.addEventListener('pointercancel', end);
+  // Écoute sur toute la fenêtre : le relâchement est capté même si
+  // le navigateur ne transmet plus les événements au bouton.
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+  window.addEventListener('blur', cancel);
+  paletteDrag = end;
 }
 
 function buildPalette() {
@@ -560,6 +575,7 @@ function buildPalette() {
       addComponent(type);
     });
     b.addEventListener('pointerdown', (e) => startPaletteDrag(e, b, type));
+    b.addEventListener('dragstart', (e) => e.preventDefault());
     nav.appendChild(b);
   }
 }
